@@ -123,7 +123,7 @@ label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
  <div class="wrap cols">
   <section class="exlib">
    <h2>Example library</h2>
-   <p class="hint">Practice clips to train your ear. Load one, play it in reverse, then check the answer. These were made with a speech synthesiser for this app; they are not recordings of real people.</p>
+   <p class="hint">Normal recordings to train your ear. Tap Play reversed to hear one backwards, then check the answer. The clip stays in the player above, so you can slow it down, loop it and bookmark it. These were made with a speech synthesiser for this app; they are not recordings of real people.</p>
    <div class="exgrid" id="exgrid"></div>
   </section>
   <section>
@@ -280,23 +280,23 @@ async function saveClip(){if(!data||!db)return;const nm=$('saveName').value.trim
 
 // example library
 const EX=[
- {g:'Words that flip',f:'w-dog',t:'“Dog”',q:'Play it in reverse. What word do you hear?',a:'“God”: the sounds d-o-g run backwards as g-o-d.'},
- {g:'Words that flip',f:'w-stop',t:'“Stop”',q:'Play it in reverse. Try 0.75× if it is hard to catch.',a:'“Pots”.'},
- {g:'Words that flip',f:'w-tip',t:'“Tip”',q:'Play it in reverse. What word do you hear?',a:'“Pit”.'},
- {g:'Words that flip',f:'w-nap',t:'“Nap”',q:'Play it in reverse. What word do you hear?',a:'“Pan”.'},
- {g:'Words that flip',f:'w-net',t:'“Net”',q:'Play it in reverse. What word do you hear?',a:'“Ten”.'},
- {g:'Words that flip',f:'w-peek',t:'“Peek”',q:'Play it in reverse. What word do you hear?',a:'“Keep”.'},
- {g:'Find it in a sentence',f:'s-dog',t:'“Put the dog on the top step.”',q:'Reverse the whole sentence and bookmark every word that turns into a new one.',a:'“step” → “pets”, “top” → “pot”, “dog” → “god”. The word order runs backwards too.'},
- {g:'Hidden messages',f:'h-welcome',t:'Hidden message 1',q:'Forwards this sounds like nonsense. Play it in reverse at 1×.',a:'“Welcome to Backtrack.”'},
- {g:'Hidden messages',f:'h-hear',t:'Hidden message 2',q:'Play it in reverse. Write what you hear in a bookmark before checking.',a:'“Can you hear me now?”'},
- {g:'Hidden messages',f:'h-secret',t:'Hidden message 3',q:'Play it in reverse, then try 0.75× to pick out each word.',a:'“The secret is in the tape.”'},
- {g:'Hidden messages',f:'h-turn',t:'Hidden message 4',q:'The longest one. Loop it in reverse until every word is clear.',a:'“Turn it around and listen again.”'}];
-$('exgrid').innerHTML=EX.map((e,i)=>`<div class="ex"><span class="g">${e.g}</span><h3>${e.t}</h3><p>${e.q}</p><p class="ans" id="ans${i}" hidden>${e.a}</p><div class="b"><button class="go" data-ex="${i}">Load</button><button data-ans="${i}" aria-expanded="false">Show answer</button></div></div>`).join('');
+ {g:'Words',f:'w-dog',t:'“Dog”',q:'A normal recording of one word. Tap Play reversed: what word do you hear?',a:'“God”: the sounds d-o-g come out backwards as g-o-d.'},
+ {g:'Words',f:'w-stop',t:'“Stop”',q:'Play it reversed. Try 0.75× if it is hard to catch.',a:'“Pots”.'},
+ {g:'Words',f:'w-tip',t:'“Tip”',q:'Play it reversed. What word do you hear?',a:'“Pit”.'},
+ {g:'Words',f:'w-nap',t:'“Nap”',q:'Play it reversed. What word do you hear?',a:'“Pan”.'},
+ {g:'Words',f:'w-net',t:'“Net”',q:'Play it reversed. What word do you hear?',a:'“Ten”.'},
+ {g:'Words',f:'w-peek',t:'“Peek”',q:'Play it reversed. What word do you hear?',a:'“Keep”.'},
+ {g:'Sentences',f:'s-stop',t:'“Dog, stop!”',q:'Play it reversed and write what you hear in a bookmark.',a:'Roughly “Pots, god”: each word flips, and the order runs backwards.'},
+ {g:'Sentences',f:'s-keep',t:'“Keep the tip.”',q:'Play it reversed. Which words come through clearly?',a:'“Pit” and “peek”, with “the” turning to a short blur between them.'},
+ {g:'Sentences',f:'s-peek',t:'“Peek at the net.”',q:'Play it reversed. Loop it until you can pick out two words.',a:'“Ten” at the start and “keep” at the end.'},
+ {g:'Sentences',f:'s-dog',t:'“Put the dog on the top step.”',q:'Play it reversed and bookmark every word that turns into a new one.',a:'“Pets” (step), “pot” (top) and “god” (dog), in that order.'}];
+$('exgrid').innerHTML=EX.map((e,i)=>`<div class="ex"><span class="g">${e.g}</span><h3>${e.t}</h3><p>${e.q}</p><p class="ans" id="ans${i}" hidden>${e.a}</p><div class="b"><button class="go" data-ex="${i}" data-dir="-1">Play reversed</button><button data-ex="${i}" data-dir="1">Play forward</button></div><button data-ans="${i}" aria-expanded="false">Show answer</button></div>`).join('');
 $('exgrid').addEventListener('click',async e=>{const l=e.target.closest('[data-ex]'),a=e.target.closest('[data-ans]');
  if(a){const p=$('ans'+a.dataset.ans),o=p.hidden;p.hidden=!o;a.textContent=o?'Hide answer':'Show answer';a.setAttribute('aria-expanded',o)}
- if(l){const x=EX[+l.dataset.ex];ac();l.textContent='Loading…';
-  try{const r=await fetch('examples/'+x.f+'.wav');if(!r.ok)throw 0;await loadBlob(await r.blob(),'Example: '+x.t.replace(/[“”]/g,''));scrollTo({top:0,behavior:'smooth'})}
-  catch(err){say('That example could not be loaded.')}l.textContent='Load'}});
+ if(l){const x=EX[+l.dataset.ex],dir=+l.dataset.dir,c=ac(),lab=l.textContent;c.resume&&c.resume();l.textContent='Loading…';
+  try{const nm='Example: '+x.t.replace(/[“”]/g,'');if(name!==nm||!data){const r=await fetch('examples/'+x.f+'.wav');if(!r.ok)throw 0;await loadBlob(await r.blob(),nm)}
+   stop();head=dir<0?dur():0;start(dir)}
+  catch(err){say('That example could not be loaded.')}l.textContent=lab}});
 
 // ui
 function ui(light){const has=!!data;
@@ -320,6 +320,7 @@ $('bCopy').onclick=copyT;$('bSave').onclick=saveClip;$('bExpF').onclick=()=>expo
 $('file').onchange=$('file2').onchange=e=>{$('nomic').style.display='none';const f=e.target.files[0];if(f)loadBlob(f,f.name.replace(/\.[^.]+$/,''));e.target.value=''};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();play?stop():start(1)}else if(e.key==='r')start(-1);else if(e.key==='m')addMark()});
 
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
 demo();renderMarks();
 openDb().then(d=>{db=d;renderLib();ui()});
 window.claude?.use?.('downloads').then(d=>{dl=d;ui()}).catch(()=>{});
