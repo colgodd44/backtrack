@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Backtrack</title>
+<meta name="claude:search" content="Backtrack is a reverse audio player for iPhone: record or import a clip, see its waveform, and play it backwards or forwards at slower or faster speeds. Select a part to loop, crop, cut or flip, drop numbered bookmarks with notes, copy them as a transcript, and keep clips in a local library. Like a tape deck that runs in reverse, or a voice memo backwards player.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Backtrack">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b2328">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef4f2,#071619);--card:light-dark(#ffffff,#0f272b);--ink:light-dark(#0b2328,#e6f2ef);--mute:light-dark(#4d6a6c,#94b3b0);--line:light-dark(#d3e1de,#1f3e42);--deck:#0b2328;--wave:#8fe0c8;--acc:#ff6b57;--accInk:#3a0d06}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:12px;min-height:44px;padding:0 14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=text]{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);width:100%}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h2{font-size:20px;margin-bottom:10px}
+.deck{background:var(--deck);color:#e6f2ef;padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right)) 18px max(16px,env(safe-area-inset-left))}
+.wrap{max-width:1100px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:34px;letter-spacing:-.5px}
+h1 b{color:var(--acc);display:inline-block;transform:scaleX(-1)}
+.clipname{color:#9fbdb8;font-size:14px;margin:2px 0 0}
+.deck button{background:#163a3f;border-color:#2a5056;color:#e6f2ef}
+#wave{display:block;width:100%;height:clamp(200px,38vh,340px);margin-top:14px;border-radius:16px;background:#0f2d33;touch-action:none}
+.time{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-variant-numeric:tabular-nums;font-size:14px;color:#9fbdb8;flex-wrap:wrap}
+.time strong{color:#fff;font-size:22px;font-family:"Space Grotesk",sans-serif}
+.transport{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px;align-items:center}
+.transport button{height:58px;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 4px}
+.transport svg{width:22px;height:22px;fill:currentColor}
+#bRev{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+#bRec.on{background:#e0302b;border-color:#e0302b;color:#fff}
+#bLoop[aria-pressed=true]{background:var(--wave);color:#0b2328;border-color:var(--wave)}
+.speeds{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:12px}
+.speeds span{grid-column:1/-1;font-size:14px;color:#9fbdb8}
+.speeds button{padding:0 2px}
+.speeds button[aria-pressed=true]{background:#e6f2ef;color:#0b2328;border-color:#e6f2ef}
+.edits{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.edits button{flex:1 1 auto}
+#meter{height:6px;border-radius:3px;background:#163a3f;margin-top:10px;overflow:hidden;display:none}
+#meter i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{margin:10px 0 0;font-size:14px;color:#ffd4cc;min-height:0;white-space:pre-line}
+#msg:empty{display:none}
+#nomic{display:none;margin-top:12px;background:#163a3f;border:1px solid #2a5056;border-radius:16px;padding:14px}
+#nomic p{margin:0 0 10px;font-size:15px}
+#nomic label{min-height:52px;border-radius:12px;background:var(--acc);color:var(--accInk);font-weight:700}
+#nomic ol{margin:10px 0 0;padding-left:20px;list-style:decimal;display:block;font-size:14px;color:#9fbdb8}
+#nomic li{display:list-item}
+main{padding:18px max(16px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.hint{color:var(--mute);font-size:14px;margin:0 0 12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.row>*{flex:1 1 auto}
+ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+li{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.num{width:28px;height:28px;border-radius:50%;background:var(--acc);color:var(--accInk);display:grid;place-items:center;font-weight:700;font-size:13px}
+.tbtn{font-variant-numeric:tabular-nums;padding:0 10px}
+.x{padding:0 12px;color:var(--mute)}
+.lib li{grid-template-columns:minmax(0,1fr) auto auto}
+.lib .meta{font-size:13px;color:var(--mute)}
+.lib .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{color:var(--mute);font-size:14px}
+label.file{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+label.file input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.small{font-size:13px;color:var(--mute);margin:12px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="deck">
+ <div class="wrap">
+  <div class="top">
+   <div><h1>Back<b>track</b></h1><p class="clipname" id="clipName">Demo clip</p></div>
+   <label class="file" style="min-height:44px;padding:0 14px;border-radius:12px;background:#163a3f;border:1px solid #2a5056;font-weight:600;font-size:15px">Import audio<input type="file" id="file" accept="audio/*,video/*" aria-label="Import audio file"></label>
+  </div>
+  <canvas id="wave" aria-label="Waveform. Drag to select a part, tap to move the playhead."></canvas>
+  <div class="time"><span><strong id="tNow">0:00.0</strong> / <span id="tDur">0:00.0</span></span><span id="tSel">Drag on the waveform to select</span></div>
+  <div id="meter"><i></i></div>
+  <div class="transport">
+   <button id="bRec" aria-label="Record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg><span>Record</span></button>
+   <button id="bRev" aria-label="Play backwards"><svg viewBox="0 0 24 24"><path d="M19 5v14L8 12z"/><rect x="5" y="5" width="2.6" height="14"/></svg><span>Reverse</span></button>
+   <button id="bFwd" aria-label="Play forwards"><svg viewBox="0 0 24 24"><path d="M6 5v14l11-7z"/></svg><span>Forward</span></button>
+   <button id="bStop" aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg><span>Stop</span></button>
+   <button id="bLoop" aria-pressed="false" aria-label="Loop"><svg viewBox="0 0 24 24"><path d="M7 7h9l-2-2 1.4-1.4L20 8l-4.6 4.4L14 11l2-2H7a3 3 0 0 0-3 3H2a5 5 0 0 1 5-5zm10 10H8l2 2-1.4 1.4L4 16l4.6-4.4L10 13l-2 2h9a3 3 0 0 0 3-3h2a5 5 0 0 1-5 5z"/></svg><span>Loop</span></button>
+  </div>
+  <div class="speeds" id="speeds"><span>Speed</span></div>
+  <div class="edits">
+   <button id="bMark">+ Bookmark</button>
+   <button id="bZoom">Zoom to selection</button>
+   <button id="bCrop">Crop</button>
+   <button id="bCut">Cut</button>
+   <button id="bFlip">Flip clip</button>
+   <button id="bUndo">Undo</button>
+  </div>
+  <div id="nomic"><p>Recording is blocked inside the Claude app. Record a voice memo instead, then bring it in here:</p>
+   <label class="file">Choose a voice memo<input type="file" id="file2" accept="audio/*,video/*" aria-label="Choose a voice memo"></label>
+   <ol><li>In Voice Memos, record, then tap the memo's <b>…</b> → <b>Save to Files</b>.</li><li>Tap the button above and pick it from Files.</li></ol></div>
+  <p id="msg" role="status"></p>
+ </div>
+</div>
+<main>
+ <div class="wrap cols">
+  <section>
+   <h2>Bookmarks</h2>
+   <p class="hint">Mark the moments you hear something, then write what it says. Tap a time to select a second either side and hear it back.</p>
+   <ol id="marks"></ol>
+   <div class="row" style="margin:12px 0 0"><button id="bCopy">Copy transcript</button></div>
+  </section>
+  <section class="lib">
+   <h2>Library</h2>
+   <div class="row" style="flex-wrap:nowrap"><input type="text" id="saveName" placeholder="Clip name" aria-label="Clip name"><button id="bSave" style="flex:0 0 auto">Save clip</button></div>
+   <div class="row"><button id="bExpF">Export WAV</button><button id="bExpR">Export reversed WAV</button></div>
+   <ol id="lib"></ol>
+   <p class="small">Clips stay on this device, in this browser. Exports use the current speed and selection.</p>
+  </section>
+ </div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+let AC=null;const ac=()=>AC||(AC=new (window.AudioContext||window.webkitAudioContext)());
+let data=null,sr=44100,name='Demo clip',sel=null,head=0,marks=[],undo=[],rate=1,loop=false,play=null,peaks=null,view=null,rec=null,db=null,dl=null;
+const SPEEDS=[0.5,0.75,1,1.25,1.5,2];
+const dur=()=>data?data.length/sr:0;
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(1)};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const say=t=>{$('msg').textContent=t};
+const V=()=>view||[0,dur()];
+
+function setData(arr,rateHz,nm,mk){data=arr;sr=rateHz;name=nm;marks=mk||[];sel=null;head=0;view=null;peaks=null;$('clipName').textContent=nm;renderMarks();ui()}
+function snap(){undo.push({data,marks:marks.map(m=>({...m})),sel,head});if(undo.length>20)undo.shift()}
+
+// demo: synthetic speech-like clip
+function demo(){const R=22050,N=R*5,a=new Float32Array(N);let ph=0;
+ for(let i=0;i<N;i++){const t=i/R,f0=135+45*Math.sin(t*4.1)+20*Math.sin(t*1.3);ph+=2*Math.PI*f0/R;
+  const syl=Math.max(0,Math.sin(Math.PI*((t*3.3)%1))),gate=(Math.sin(t*1.7)>-.6?1:0)*(t>0.2&&t<4.8?1:0);
+  const w=(Math.sin(t*5.3)+1)/2;let s=0;for(let k=1;k<9;k++)s+=Math.sin(k*ph)*(k===2+Math.round(w*3)?1:.35)/k;
+  a[i]=s*syl*syl*gate*.5+(Math.random()-.5)*.01}
+ setData(a,R,'Demo clip');marks=[{t:1.2,note:'Sample note'}];renderMarks();ui()}
+
+function mono(buf){const n=buf.length,c=buf.numberOfChannels,o=new Float32Array(n);for(let ch=0;ch<c;ch++){const d=buf.getChannelData(ch);for(let i=0;i<n;i++)o[i]+=d[i]/c}return o}
+function decode(ab){const c=ac();return new Promise((res,rej)=>{const p=c.decodeAudioData(ab,res,rej);if(p&&p.then)p.then(res,rej)})}
+async function loadBlob(blob,nm){try{const b=await decode(await blob.arrayBuffer());stop();undo=[];setData(mono(b),b.sampleRate,nm);say('')}catch(e){say('That file could not be read as audio.')}}
+
+// playback
+function range(){let [a,b]=sel||[0,dur()];if(b-a<0.02){a=0;b=dur()}return [a,b]}
+function pos(){if(!play)return head;const c=ac();let el=(c.currentTime-play.t0)*play.rate+play.off;el=loop?el%play.len:Math.min(el,play.len);return play.dir>0?play.a+el:play.b-el}
+function start(dir){if(!data)return;stop();const c=ac();c.resume&&c.resume();
+ const [a,b]=range(),seg=data.slice(Math.floor(a*sr),Math.floor(b*sr));if(dir<0)seg.reverse();
+ const buf=c.createBuffer(1,seg.length,sr);buf.getChannelData(0).set(seg);
+ const src=c.createBufferSource();src.buffer=buf;src.playbackRate.value=rate;src.connect(c.destination);
+ let off=0;if(head>a+0.02&&head<b-0.02)off=dir>0?head-a:b-head;
+ src.loop=loop;if(loop){src.loopStart=0;src.loopEnd=buf.duration}
+ src.start(0,off);play={src,dir,t0:c.currentTime,off,a,b,len:buf.duration,rate};
+ src.onended=()=>{if(play&&play.src===src){head=pos();play=null;ui()}};ui();tick()}
+function stop(){if(!play)return;head=pos();const s=play.src;play=null;try{s.stop()}catch(e){}ui()}
+function tick(){draw();$('tNow').textContent=fmt(pos());if(play||rec)requestAnimationFrame(tick)}
+
+// recording
+async function record(){
+ if(rec){rec.mr.stop();return}
+ stop();let stream;
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch(e){say('');$('nomic').style.display='block';$('nomic').scrollIntoView({behavior:'smooth',block:'nearest'});return}
+ const mr=new MediaRecorder(stream),chunks=[],c=ac(),an=c.createAnalyser();c.resume&&c.resume();
+ c.createMediaStreamSource(stream).connect(an);const lv=new Uint8Array(an.fftSize);
+ mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+ mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());clearInterval(rec.iv);rec=null;$('meter').style.display='none';ui();
+  const d=new Date();await loadBlob(new Blob(chunks,{type:mr.mimeType||'audio/mp4'}),'Recording '+d.toLocaleDateString()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))};
+ mr.start();rec={mr,t0:Date.now(),iv:setInterval(()=>{an.getByteTimeDomainData(lv);let m=0;for(const v of lv)m=Math.max(m,Math.abs(v-128));$('meter').firstChild.style.width=Math.min(100,m/1.2)+'%';$('tNow').textContent=fmt((Date.now()-rec.t0)/1000)},60)};
+ $('meter').style.display='block';say('Recording… tap Stop recording when you are done.');ui()}
+
+// waveform
+const cv=$('wave');
+function computePeaks(w,v0,v1){const p=new Float32Array(w*2),s0=v0*sr,step=(v1-v0)*sr/w;let gm=0.001;
+ for(let x=0;x<w;x++){let mn=0,mx=0;const i0=Math.floor(s0+x*step),i1=Math.max(i0+1,Math.floor(s0+(x+1)*step)),inc=Math.max(1,Math.floor((i1-i0)/200));
+  for(let i=i0;i<i1&&i<data.length;i+=inc){const d=data[i];if(d<mn)mn=d;if(d>mx)mx=d}p[2*x]=mn;p[2*x+1]=mx;gm=Math.max(gm,mx,-mn)}
+ for(let i=0;i<p.length;i++)p[i]/=gm;return p}
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,r=devicePixelRatio||1;if(!w)return;
+ if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r);peaks=null}
+ const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
+ g.font='600 12px Inter,system-ui,sans-serif';
+ if(!data){g.fillStyle='#9fbdb8';g.fillText('No audio yet',16,h/2);return}
+ const [v0,v1]=V(),X=t=>(t-v0)/(v1-v0)*w,H=h-22,mid=H/2+4;
+ const key=w+'|'+v0+'|'+v1;if(!peaks||peaks.key!==key){peaks=computePeaks(w,v0,v1);peaks.key=key}
+ if(sel){g.fillStyle='rgba(255,107,87,.22)';g.fillRect(X(sel[0]),0,X(sel[1])-X(sel[0]),H+4);g.fillStyle='#ff6b57';g.fillRect(X(sel[0])-1,0,2,H+4);g.fillRect(X(sel[1])-1,0,2,H+4)}
+ const p=pos(),px=X(p);
+ for(let x=0;x<w;x++){const a=peaks[2*x],b=peaks[2*x+1];g.fillStyle=play&&((play.dir>0&&x<px&&X(play.a)<=x)||(play.dir<0&&x>px&&X(play.b)>=x))?'#ffffff':'#8fe0c8';
+  g.fillRect(x,mid-b*(H/2-6),1,Math.max(1,(b-a)*(H/2-6)))}
+ // ruler
+ const span=v1-v0,steps=[.05,.1,.25,.5,1,2,5,10,15,30,60,120,300];let st=steps.find(s=>s/span*w>=64)||600;
+ g.fillStyle='rgba(230,242,239,.55)';g.textBaseline='alphabetic';
+ for(let t=Math.ceil(v0/st)*st;t<=v1;t+=st){const x=X(t);g.fillRect(x,H+4,1,5);if(x<w-30)g.fillText(fmt(t).replace(/\.0$/,''),x+3,h-3)}
+ // marks
+ marks.forEach((m,i)=>{const x=X(m.t);if(x<-10||x>w+10)return;g.fillStyle='#ff6b57';g.fillRect(x-1,14,2,H-10);g.beginPath();g.arc(x,11,10,0,7);g.fill();g.fillStyle='#3a0d06';g.textAlign='center';g.textBaseline='middle';g.fillText(i+1,x,11.5);g.textAlign='start';g.textBaseline='alphabetic'});
+ if(px>=0&&px<=w){g.fillStyle='#fff';g.fillRect(px-1,0,2,H+4)}
+}
+let drag=null;
+const tAt=e=>{const b=cv.getBoundingClientRect(),[v0,v1]=V();return Math.min(v1,Math.max(v0,v0+(e.clientX-b.left)/b.width*(v1-v0)))};
+cv.addEventListener('pointerdown',e=>{if(!data||rec)return;cv.setPointerCapture(e.pointerId);drag={x:e.clientX,t:tAt(e),moved:false}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>6)drag.moved=true;if(drag.moved){const t=tAt(e);sel=[Math.min(t,drag.t),Math.max(t,drag.t)];head=sel[0];if(!play)draw();ui(true)}});
+cv.addEventListener('pointerup',e=>{if(!drag)return;const t=tAt(e),wasPlaying=play&&play.dir;
+ if(!drag.moved){if(sel&&(t<sel[0]||t>sel[1]))sel=null;head=t}else if(sel[1]-sel[0]<0.03)sel=null;
+ drag=null;if(wasPlaying){play=null;start(wasPlaying)}else ui()});
+cv.addEventListener('pointercancel',()=>drag=null);
+new ResizeObserver(()=>draw()).observe(cv);
+
+// edits
+function crop(keepSel){if(!sel)return;snap();const [a,b]=sel,i0=Math.floor(a*sr),i1=Math.floor(b*sr);stop();
+ if(keepSel){data=data.slice(i0,i1);marks=marks.filter(m=>m.t>=a&&m.t<=b).map(m=>({...m,t:m.t-a}))}
+ else{const o=new Float32Array(data.length-(i1-i0));o.set(data.subarray(0,i0));o.set(data.subarray(i1),i0);data=o;marks=marks.filter(m=>m.t<a||m.t>b).map(m=>({...m,t:m.t>b?m.t-(b-a):m.t}))}
+ sel=null;head=keepSel?0:a;view=null;peaks=null;renderMarks();ui()}
+function flip(){if(!data)return;snap();stop();const D=dur();data=data.slice().reverse();marks=marks.map(m=>({...m,t:D-m.t})).sort((x,y)=>x.t-y.t);if(sel)sel=[D-sel[1],D-sel[0]];head=D-head;peaks=null;renderMarks();ui()}
+function doUndo(){const u=undo.pop();if(!u)return;stop();({data,marks,sel,head}=u);view=null;peaks=null;renderMarks();ui()}
+function zoom(){if(view){view=null}else if(sel){const pad=(sel[1]-sel[0])*.08;view=[Math.max(0,sel[0]-pad),Math.min(dur(),sel[1]+pad)]}peaks=null;ui()}
+
+// bookmarks
+function renderMarks(){marks.sort((a,b)=>a.t-b.t);
+ $('marks').innerHTML=marks.length?marks.map((m,i)=>`<li><span class="num">${i+1}</span><button class="tbtn" data-go="${i}" aria-label="Go to bookmark ${i+1}">${fmt(m.t)}</button><input type="text" data-note="${i}" id="note${i}" value="${esc(m.note)}" placeholder="What do you hear?" aria-label="Note for bookmark ${i+1}"><button class="x" data-del="${i}" aria-label="Delete bookmark ${i+1}">✕</button></li>`).join(''):'<li class="empty">No bookmarks yet. Play the clip and tap + Bookmark.</li>';draw()}
+$('marks').addEventListener('click',e=>{const g=e.target.closest('[data-go]'),d=e.target.closest('[data-del]');
+ if(g){const t=marks[+g.dataset.go].t;sel=[Math.max(0,t-1),Math.min(dur(),t+1)];head=sel[0];if(view&&(t<view[0]||t>view[1]))view=null;ui()}
+ if(d){marks.splice(+d.dataset.del,1);renderMarks()}});
+$('marks').addEventListener('input',e=>{const i=e.target.dataset.note;if(i!=null)marks[+i].note=e.target.value});
+function addMark(){if(!data)return;marks.push({t:pos(),note:''});renderMarks();const i=marks.findIndex(m=>m.note===''&&Math.abs(m.t-pos())<1e-6);if(!play&&i>=0)$('note'+i)?.focus()}
+async function copyT(){const txt=name+'\n'+marks.map((m,i)=>`${i+1}. ${fmt(m.t)}  ${m.note||'(no note)'}`).join('\n');
+ try{await navigator.clipboard.writeText(txt);say('Transcript copied.')}catch(e){say('Copy was blocked. Here it is:\n'+txt)}}
+
+// WAV export
+function wav(f,rateHz){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rateHz,true);v.setUint32(28,rateHz*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+ for(let i=0;i<n;i++){const s=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,s<0?s*32768:s*32767,true)}return new Uint8Array(b)}
+function rendered(rev){const [a,b]=range();let seg=data.slice(Math.floor(a*sr),Math.floor(b*sr));if(rev)seg.reverse();
+ if(rate===1)return seg;const n=Math.floor(seg.length/rate),o=new Float32Array(n);for(let i=0;i<n;i++){const x=i*rate,j=Math.floor(x),fr=x-j;o[i]=seg[j]*(1-fr)+(seg[j+1]||0)*fr}return o}
+async function exportWav(rev){if(!data)return;const bytes=wav(rendered(rev),sr),fn=(name.replace(/[^\w\- ]+/g,'').trim()||'clip')+(rev?' reversed':'')+(rate!==1?' '+rate+'x':'')+'.wav';
+ if(dl){try{await dl.save({filename:fn,data:new Blob([bytes],{type:'audio/wav'})});say('Saved '+fn)}catch(e){say('The download was not saved.')}return}
+ if(window.claude){say('Exporting is not available in this view.');return}
+ const file=new File([bytes],fn,{type:'audio/wav'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:fn});return}catch(e){if(e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fn;document.body.append(a);a.click();a.remove()}
+
+// library (IndexedDB, this browser only)
+function openDb(){return new Promise(res=>{try{const r=indexedDB.open('backtrack',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}})}
+const tx=(mode,fn)=>new Promise(res=>{try{const t=db.transaction('clips',mode),s=t.objectStore('clips'),r=fn(s);t.oncomplete=()=>res(r&&r.result);t.onerror=()=>res(null)}catch(e){res(null)}});
+async function renderLib(){const el=$('lib');if(!db){el.innerHTML='<li class="empty">Saving is not available in this browser.</li>';return}
+ const all=(await tx('readonly',s=>s.getAll()))||[];all.sort((a,b)=>b.created-a.created);
+ el.innerHTML=all.length?all.map(c=>`<li><div><div class="nm">${esc(c.name)}</div><div class="meta">${fmt(c.data.length/c.sr)} · ${new Date(c.created).toLocaleDateString()} · ${(c.marks||[]).length} bookmarks</div></div><button data-load="${c.id}">Open</button><button class="x" data-rm="${c.id}" aria-label="Delete ${esc(c.name)}">✕</button></li>`).join(''):'<li class="empty">No saved clips yet.</li>'}
+$('lib').addEventListener('click',async e=>{const l=e.target.closest('[data-load]'),r=e.target.closest('[data-rm]');
+ if(l){const c=await tx('readonly',s=>s.get(+l.dataset.load));if(c){stop();undo=[];setData(new Float32Array(c.data),c.sr,c.name,c.marks);$('saveName').value=c.name;scrollTo({top:0,behavior:'smooth'})}}
+ if(r&&confirmDel(r)){await tx('readwrite',s=>s.delete(+r.dataset.rm));renderLib()}});
+function confirmDel(b){if(b.dataset.sure)return true;b.dataset.sure=1;b.textContent='Delete?';b.style.color='var(--acc)';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕';b.style.color=''}},3000);return false}
+async function saveClip(){if(!data||!db)return;const nm=$('saveName').value.trim()||name;name=nm;$('clipName').textContent=nm;
+ await tx('readwrite',s=>s.add({name:nm,sr,data:data.slice(),marks:marks.map(m=>({...m})),created:Date.now()}));say('Saved “'+nm+'” to the library.');renderLib()}
+
+// ui
+function ui(light){const has=!!data;
+ $('tDur').textContent=fmt(dur());if(!play&&!rec)$('tNow').textContent=fmt(head);
+ $('tSel').textContent=sel?`Selected ${fmt(sel[0])} – ${fmt(sel[1])} (${(sel[1]-sel[0]).toFixed(1)} s)`:'Drag on the waveform to select';
+ if(light){draw();return}
+ const r=$('bRec');r.classList.toggle('on',!!rec);r.querySelector('span').textContent=rec?'Stop rec':'Record';
+ for(const id of['bRev','bFwd','bMark','bFlip'])$(id).disabled=!has||!!rec;
+ $('bStop').disabled=!play;$('bCrop').disabled=$('bCut').disabled=!sel||!!rec;$('bUndo').disabled=!undo.length;
+ $('bZoom').disabled=!view&&!sel;$('bZoom').textContent=view?'Show all':'Zoom to selection';
+ $('bExpF').disabled=$('bExpR').disabled=!has;$('bSave').disabled=!has||!db;$('bCopy').disabled=!marks.length;
+ document.querySelectorAll('#speeds button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.r===rate));
+ $('bLoop').setAttribute('aria-pressed',loop);draw()}
+
+$('speeds').insertAdjacentHTML('beforeend',SPEEDS.map(s=>`<button data-r="${s}">${s}×</button>`).join(''));
+$('speeds').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;rate=+b.dataset.r;if(play){const d=play.dir;head=pos();play.src.onended=null;try{play.src.stop()}catch(x){}play=null;start(d)}else ui()});
+$('bRec').onclick=record;$('bRev').onclick=()=>start(-1);$('bFwd').onclick=()=>start(1);$('bStop').onclick=stop;
+$('bLoop').onclick=()=>{loop=!loop;if(play){const d=play.dir;head=pos();play.src.onended=null;try{play.src.stop()}catch(x){}play=null;start(d)}else ui()};
+$('bMark').onclick=addMark;$('bCrop').onclick=()=>crop(true);$('bCut').onclick=()=>crop(false);$('bFlip').onclick=flip;$('bUndo').onclick=doUndo;$('bZoom').onclick=zoom;
+$('bCopy').onclick=copyT;$('bSave').onclick=saveClip;$('bExpF').onclick=()=>exportWav(false);$('bExpR').onclick=()=>exportWav(true);
+$('file').onchange=$('file2').onchange=e=>{$('nomic').style.display='none';const f=e.target.files[0];if(f)loadBlob(f,f.name.replace(/\.[^.]+$/,''));e.target.value=''};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key===' '){e.preventDefault();play?stop():start(1)}else if(e.key==='r')start(-1);else if(e.key==='m')addMark()});
+
+demo();renderMarks();
+openDb().then(d=>{db=d;renderLib();ui()});
+window.claude?.use?.('downloads').then(d=>{dl=d;ui()}).catch(()=>{});
+}
+</script>
+</body>
+</html>
